@@ -209,10 +209,15 @@ class RDD(ABC, Generic[T]):
         """
         n_parts = num_partitions or self._num_partitions
 
-        def group_func(values_so_far: List[V], new_value: V) -> List[V]:
-            return values_so_far + [new_value]
+        # 注意: reduce 的初始值是第一个 value 本身，所以需要包装成列表
+        # 使用一个 wrapper: 第一次遇到 key 时初始化为 [value]，之后追加
+        def group_func(values_so_far, new_value):
+            if isinstance(values_so_far, list):
+                return values_so_far + [new_value]
+            else:
+                return [values_so_far, new_value]
 
-        return ShuffledRDD(self, group_func, n_parts).map_values(list)
+        return ShuffledRDD(self, group_func, n_parts).map_values(lambda v: v if isinstance(v, list) else [v])
 
     def sort_by_key(
         self, ascending: bool = True, num_partitions: Optional[int] = None
